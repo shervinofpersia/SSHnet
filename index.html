@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>☬SHΞN™ SSH ADAPTΞR</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+    <style>
+        :root {
+            --bg: #0b0c10;
+            --card: #15171e;
+            --accent: #c9a227;
+            --accent2: #d4af37;
+            --text: #e0e0e0;
+            --dim: #9e9e9e;
+            --input-bg: #1f2230;
+            --border: #2a2d3b;
+            --success: #69f0ae;
+            --font-mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+            --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: var(--bg);
+            font-family: var(--font-main);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background-image: radial-gradient(circle at 20% 10%, #1a1a2e 0%, #0b0c10 90%);
+            text-align: center;
+        }
+        .app {
+            width: 100%;
+            max-width: 600px;
+            background: var(--card);
+            border-radius: 28px;
+            padding: 30px 24px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--border);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        .logo-icon {
+            font-size: 2.8rem;
+            color: var(--accent);
+            filter: drop-shadow(0 0 12px rgba(201, 162, 39, 0.6));
+        }
+        .title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent2), #f0c27b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        
+        .main-input {
+            background: var(--input-bg);
+            border: 1.5px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            color: #fff;
+            font-size: 0.95rem;
+            font-family: var(--font-mono);
+            transition: 0.3s;
+            outline: none;
+            width: 100%;
+            min-height: 140px;
+            max-height: 220px;
+            overflow-y: auto;
+            text-align: left;
+            position: relative;
+        }
+        .main-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 12px rgba(201, 162, 39, 0.2);
+        }
+        .main-input[contenteditable="true"]:empty:before {
+            content: attr(placeholder);
+            color: var(--dim);
+            display: block;
+            text-align: center;
+            width: 100%;
+            margin-top: 35px;
+            font-family: var(--font-main);
+        }
+        .purified-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            width: 100%;
+            pointer-events: none;
+        }
+        .purified-row {
+            display: flex;
+            justify-content: flex-start;
+            font-size: 0.9rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            padding-bottom: 4px;
+        }
+        .purified-label { color: var(--dim); width: 75px; font-weight: 700; flex-shrink: 0; }
+        .val-yellow { color: var(--accent); font-weight: 600; }
+        .val-green { color: var(--success); font-weight: 600; }
+
+        .btn-main {
+            border: none;
+            background: var(--accent);
+            color: #0b0c10;
+            font-weight: 700;
+            padding: 16px;
+            border-radius: 16px;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: 0.2s;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            box-shadow: 0 4px 15px rgba(201, 162, 39, 0.25);
+            font-family: var(--font-main);
+            width: 100%;
+        }
+        .btn-main:hover {
+            background: #e0b843;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(201, 162, 39, 0.4);
+        }
+        .btn-main:active { transform: scale(0.98); }
+
+        /* شیار خروجی و افکت محو شدگی (Mask) */
+        .output-display-container {
+            background: var(--input-bg);
+            border: 1.5px solid var(--border);
+            border-radius: 16px;
+            height: 60px; /* افزایش ارتفاع برای فونت بزرگتر */
+            flex: 1;
+            min-width: 0;
+            position: relative;
+        }
+        .mask-wrapper {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            border-radius: 14px;
+            /* افکت فید شدن گوشه‌ها */
+            -webkit-mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+        }
+        .marquee-track {
+            display: flex;
+            width: max-content;
+            align-items: center;
+            will-change: transform;
+        }
+        .marquee-segment {
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            font-family: var(--font-mono);
+            font-size: 1.15rem; /* فونت درشت‌تر */
+            color: #fff;
+        }
+        .marquee-spacer {
+            padding: 0 45px;
+            color: var(--accent);
+            font-size: 0.95rem;
+            letter-spacing: 1px;
+        }
+
+        .btn-download {
+            background: rgba(105, 240, 174, 0.08);
+            border: 1px solid var(--success);
+            color: var(--success);
+            border-radius: 14px;
+            width: 50px;
+            height: 50px;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: 0.2s;
+            user-select: none;
+        }
+        .btn-download:hover { background: var(--success); color: #0b0c10; transform: scale(1.05); }
+        .btn-download:active { transform: scale(0.92); }
+        .btn-download svg { width: 20px; height: 20px; pointer-events: none; }
+
+        #resultArea {
+            display: none;
+            flex-direction: column;
+            gap: 20px;
+            margin-top: 10px;
+            border-top: 1px solid var(--border);
+            padding-top: 24px;
+        }
+        .output-item { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; width: 100%; }
+        .output-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--accent2);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            padding-left: 4px;
+        }
+        .output-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+        .copy-icon {
+            background: rgba(201, 162, 39, 0.08);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            border-radius: 14px;
+            width: 50px;
+            height: 50px;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: 0.2s;
+            user-select: none;
+        }
+        .copy-icon:hover { background: var(--accent); color: #0b0c10; transform: scale(1.05); }
+        .copy-icon:active { transform: scale(0.92); }
+        .copy-icon svg { width: 20px; height: 20px; pointer-events: none; }
+        .copy-icon.copied { background: var(--success); border-color: var(--success); color: #0b0c10; }
+
+        .spinner-overlay {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(11, 12, 16, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 28px;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        .spinner-circle {
+            width: 45px;
+            height: 45px;
+            border: 3px solid rgba(201, 162, 39, 0.2);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .toast {
+            visibility: hidden;
+            background: var(--accent);
+            color: #0b0c10;
+            text-align: center;
+            border-radius: 50px;
+            padding: 12px 28px;
+            position: fixed;
+            bottom: 30px; left: 50%;
+            transform: translate(-50%, 20px);
+            opacity: 0;
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            font-size: 0.95rem;
+            z-index: 999;
+            font-weight: 700;
+            box-shadow: 0 10px 30px rgba(201, 162, 39, 0.5);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .toast.show { visibility: visible; opacity: 1; transform: translate(-50%, 0); }
+        .toast.error { background: #e74c3c; box-shadow: 0 10px 30px rgba(231, 76, 60, 0.4); color: #fff; }
+        
+        .footer {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #666;
+            margin-top: 10px;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-family: var(--font-mono);
+            letter-spacing: 1px;
+        }
+        .footer:hover { color: var(--accent2); text-shadow: 0 0 8px rgba(201, 162, 39, 0.5); }
+
+        @media (max-width: 480px) {
+            .app { padding: 20px 16px; }
+            .title { font-size: 1.2rem; }
+            .logo-icon { font-size: 2.2rem; }
+            .copy-icon, .btn-download { width: 44px; height: 44px; }
+            .copy-icon svg, .btn-download svg { width: 18px; height: 18px; }
+            .marquee-segment { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app">
+        <div class="header">
+            <span class="logo-icon">☬</span>
+            <span class="title">SSH ADAPTΞR</span>
+        </div>
+
+        <div id="inputText" class="main-input" contenteditable="true" placeholder="Paste any SSH info Here…"></div>
+
+        <button class="btn-main" id="generateBtn">TRANSFORM 🚦</button>
+
+        <div id="resultArea">
+            <input type="hidden" id="husiJson">
+            <input type="hidden" id="slipLink">
+            <input type="hidden" id="npvtLink">
+
+            <div class="output-item">
+                <div class="output-title">HUSI [json] </div>
+                <div class="output-row">
+                    <div class="output-display-container">
+                        <div class="mask-wrapper">
+                            <div class="marquee-track" id="husiJsonDisplay"></div>
+                        </div>
+                    </div>
+                    <button class="copy-icon" data-target="husiJson" aria-label="Copy JSON">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                    </button>
+                    <button class="btn-download" id="downloadJsonBtn" aria-label="Download JSON">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="output-item">
+                <div class="output-title">SLIPNET</div>
+                <div class="output-row">
+                    <div class="output-display-container">
+                        <div class="mask-wrapper">
+                            <div class="marquee-track" id="slipLinkDisplay"></div>
+                        </div>
+                    </div>
+                    <button class="copy-icon" data-target="slipLink" aria-label="Copy Slipnet link">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="output-item">
+                <div class="output-title">NAPSTERNETV</div>
+                <div class="output-row">
+                    <div class="output-display-container">
+                        <div class="mask-wrapper">
+                            <div class="marquee-track" id="npvtLinkDisplay"></div>
+                        </div>
+                    </div>
+                    <button class="copy-icon" data-target="npvtLink" aria-label="Copy NapsterNetV link">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <a class="footer" href="https://t.me/shervini" target="_blank" rel="noopener">Exclusive ☬SHΞN™ made</a>
+
+        <div class="spinner-overlay" id="spinnerOverlay">
+            <div class="spinner-circle"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">COPIED</div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            const inputText = document.getElementById('inputText');
+            const generateBtn = document.getElementById('generateBtn');
+            const resultArea = document.getElementById('resultArea');
+            const spinnerOverlay = document.getElementById('spinnerOverlay');
+            const toastEl = document.getElementById('toast');
+            const downloadBtn = document.getElementById('downloadJsonBtn');
+
+            let cachedFields = null;
+            let lastJsonString = '';
+            let toastTimer = null;
+
+            function showToast(msg, isError) {
+                if (toastTimer) clearTimeout(toastTimer);
+                toastEl.textContent = msg || 'COPIED';
+                toastEl.className = 'toast show' + (isError ? ' error' : '');
+                toastTimer = setTimeout(() => { toastEl.className = 'toast'; }, 1800);
+            }
+
+            function copyText(text, successMsg) {
+                if (!text || !text.trim()) { showToast('Nothing to copy', true); return; }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => showToast(successMsg || 'COPIED')).catch(() => fallbackCopy(text, successMsg));
+                } else fallbackCopy(text, successMsg);
+            }
+
+            function fallbackCopy(text, successMsg) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;top:-9999px;pointer-events:none';
+                document.body.appendChild(ta);
+                try {
+                    ta.select(); ta.setSelectionRange(0, 99999);
+                    document.execCommand('copy') ? showToast(successMsg || 'COPIED') : showToast('Copy failed', true);
+                } catch (_) { showToast('Copy failed', true); }
+                document.body.removeChild(ta);
+            }
+
+            document.querySelectorAll('.copy-icon[data-target]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const hiddenInput = document.getElementById(this.dataset.target);
+                    if (!hiddenInput) return;
+                    this.classList.add('copied');
+                    setTimeout(() => this.classList.remove('copied'), 400);
+                    copyText(hiddenInput.value);
+                });
+            });
+
+            function utf8ToBase64(str) {
+                const bytes = new TextEncoder().encode(str);
+                let binary = '';
+                for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+                return btoa(binary);
+            }
+
+            function extractFields(text) {
+                const fields = { sshHost: '', sshPort: '22', sshUsername: '', sshPassword: '', udpgwPort: '7300' };
+                const lines = text.split(/\r?\n/);
+                for (let line of lines) {
+                    line = line.trim();
+                    if (!line) continue;
+                    let m = line.match(/host(?:name)?\s*[:：\-–—]\s*(.+)/i) || line.match(/server\s*[:：\-–—]\s*(.+)/i);
+                    if (m && !fields.sshHost) fields.sshHost = m[1].trim();
+                    m = line.match(/user(?:name)?\s*[:：\-–—]\s*(.+)/i);
+                    if (m && !fields.sshUsername) fields.sshUsername = m[1].trim();
+                    m = line.match(/pass(?:word)?\s*[:：\-–—]\s*(.+)/i);
+                    if (m && !fields.sshPassword) fields.sshPassword = m[1].trim();
+                    m = line.match(/udp(?:gw)?\s*port\s*[:：\-–—]\s*(\d+)/i);
+                    if (m) { fields.udpgwPort = m[1]; continue; }
+                    m = line.match(/port\s*[:：\-–—]\s*(\d+)/i);
+                    if (m && !/udp/i.test(line) && fields.sshPort === '22') fields.sshPort = m[1];
+                }
+                if (!fields.sshHost) {
+                    const atMatch = text.match(/@([^\s:]+)/);
+                    if (atMatch) fields.sshHost = atMatch[1].trim();
+                }
+                return fields;
+            }
+
+            function purifyInput(text) {
+                if (!text.trim()) { cachedFields = null; return; }
+                const fields = extractFields(text);
+                if (!fields.sshHost && !fields.sshUsername && !fields.sshPassword) { cachedFields = null; return; }
+                cachedFields = fields;
+                inputText.innerHTML = `
+                    <div class="purified-wrapper">
+                        <div class="purified-row"><span class="purified-label">HOST:</span><span class="val-yellow">${fields.sshHost || '---'}</span></div>
+                        <div class="purified-row"><span class="purified-label">PORT:</span><span class="val-green">${fields.sshPort}</span></div>
+                        <div class="purified-row"><span class="purified-label">USER:</span><span class="val-yellow">${fields.sshUsername || '---'}</span></div>
+                        <div class="purified-row"><span class="purified-label">PASS:</span><span class="val-green">${fields.sshPassword || '---'}</span></div>
+                        <div class="purified-row"><span class="purified-label">UDPGW:</span><span class="val-yellow">${fields.udpgwPort}</span></div>
+                    </div>
+                `;
+            }
+
+            inputText.addEventListener('paste', function(e) {
+                e.preventDefault();
+                purifyInput((e.clipboardData || window.clipboardData).getData('text'));
+            });
+            inputText.addEventListener('input', function() {
+                if (!inputText.querySelector('.purified-wrapper') && inputText.innerText.trim()) purifyInput(inputText.innerText);
+            });
+
+            // اجرای انیمیشن رولت با محاسبه دقیق فواصل برای حفظ سرعت برابر
+            function setOutputValue(id, value, index) {
+                document.getElementById(id).value = value;
+                const track = document.getElementById(id + 'Display');
+                if (!track) return;
+
+                const compressed = value.replace(/\s+/g, ' ');
+
+                // ساخت یک سگمنت آزمایشی برای محاسبه دقیق عرض آن در محیط DOM
+                track.innerHTML = `
+                    <div class="marquee-segment" id="${id}Measure">
+                        <span>${compressed}</span><span class="marquee-spacer">☬ SHΞN ☬</span>
+                    </div>
+                `;
+                const segmentWidth = document.getElementById(`${id}Measure`).offsetWidth;
+
+                // سرعت پیکسلی کاملاً برابر برای همه خطوط
+                const pxPerSec = 1100; // سرعت بسیار زیاد در شروع
+                const decelTime = 2; // مدت زمان ترمز گیری نرم (۲ ثانیه)
+                
+                // فرمول زمانبندی: 4s , 6s , 8s تاخیر ایست برای خطوط
+                const fastTime = 4 + (index * 2); 
+                const totalTime = fastTime + decelTime;
+
+                // محاسبه مسافت طی شده تا توقف
+                const fastDist = fastTime * pxPerSec;
+                const decelDist = (pxPerSec * decelTime) / 2;
+                const totalDist = fastDist + decelDist;
+
+                // تزریق تعداد سگمنت مورد نیاز بر اساس مسافت طی شده
+                const copiesNeeded = Math.ceil(totalDist / segmentWidth) + 3;
+                let html = '';
+                for (let i = 0; i < copiesNeeded; i++) {
+                    html += `
+                        <div class="marquee-segment">
+                            <span>${compressed}</span><span class="marquee-spacer">☬ SHΞN ☬</span>
+                        </div>
+                    `;
+                }
+                track.innerHTML = html;
+
+                if (track.runningAnim) track.runningAnim.cancel();
+
+                // تزریق Web Animation API
+                const keyframes = [
+                    { transform: `translate3d(0px, 0, 0)`, offset: 0, easing: 'linear' },
+                    { transform: `translate3d(-${fastDist}px, 0, 0)`, offset: fastTime / totalTime, easing: 'ease-out' },
+                    { transform: `translate3d(-${totalDist}px, 0, 0)`, offset: 1 }
+                ];
+
+                track.runningAnim = track.animate(keyframes, {
+                    duration: totalTime * 1000,
+                    fill: 'forwards'
+                });
+            }
+
+            function downloadJson() {
+                if (!lastJsonString) { showToast('No JSON to download', true); return; }
+                try {
+                    const blob = new Blob([lastJsonString], { type: 'application/json;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = 'SHEN_SSH_Config.json';
+                    document.body.appendChild(a); a.click();
+                    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+                    showToast('JSON Downloaded ✓');
+                } catch (_) { fallbackCopy(lastJsonString, 'Download blocked, JSON copied instead!'); }
+            }
+            downloadBtn.addEventListener('click', downloadJson);
+
+            const HUSI_TEMPLATE = {
+                "log": { "level": "debug" }, "dns": { "servers": [ { "type": "tcp", "tag": "dns-remote", "detour": "SHΞЯVIN™ssh", "domain_resolver": { "server": "dns-direct" }, "server": "dns.google" }, { "type": "local", "tag": "dns-direct" }, { "type": "local", "tag": "dns-local" } ], "rules": [ { "domain": ["__HOST__", "dns.google"], "server": "dns-direct" }, { "clash_mode": "block", "action": "reject" }, { "clash_mode": "direct", "server": "dns-direct" }, { "clash_mode": "global", "server": "dns-remote" } ], "final": "dns-remote", "independent_cache": true }, "inbounds": [ { "type": "tun", "tag": "tun-in", "mtu": 1500, "address": ["172.19.0.1/28", "fdfe:dcba:9876::1/126"], "stack": "mixed" }, { "type": "mixed", "tag": "mixed-in", "listen": "0.0.0.0", "listen_port": 2080 } ], "outbounds": [ { "type": "ssh", "server": "__HOST__", "server_port": "__PORT__", "user": "__USERNAME__", "password": "__PASSWORD__", "network_type": ["cellular"], "network_strategy": "default", "domain_resolver": { "server": "dns-direct" }, "tag": "SHΞЯVIN™ssh" }, { "type": "direct", "tag": "direct", "domain_resolver": { "server": "dns-direct" }, "network_strategy": "default", "network_type": ["cellular"] }, { "type": "block", "tag": "block" } ], "endpoints": [], "route": { "rules": [ { "ip_cidr": ["172.19.0.2", "fdfe:dcba:9876::2"], "action": "hijack-dns" }, { "clash_mode": "block", "action": "reject" }, { "clash_mode": "direct", "outbound": "direct" }, { "clash_mode": "global", "outbound": "SHΞЯVIN™ssh" }, { "action": "sniff" }, { "protocol": ["dns"], "action": "hijack-dns" }, { "network": ["icmp"], "action": "route", "outbound": "direct" } ], "rule_set": [], "final": "SHΞЯVIN™ssh", "auto_detect_interface": true }, "experimental": { "cache_file": { "enabled": true, "path": "../cache/cache.db", "store_fakeip": true } }
+            };
+
+            async function processConfig() {
+                let fields = cachedFields || extractFields(inputText.innerText);
+                if (!fields.sshHost || !fields.sshUsername || !fields.sshPassword) { showToast('Invalid Config — missing SSH details', true); return; }
+
+                const config = JSON.parse(JSON.stringify(HUSI_TEMPLATE));
+                config.outbounds[0].server = fields.sshHost;
+                config.outbounds[0].server_port = parseInt(fields.sshPort) || 22;
+                config.outbounds[0].user = fields.sshUsername;
+                config.outbounds[0].password = fields.sshPassword;
+                config.dns.rules[0].domain[0] = fields.sshHost;
+                
+                const jsonStr = JSON.stringify(config, null, 4);
+                lastJsonString = jsonStr;
+
+                const npvtObj = { sshConfigType: "SSH-Direct", remarks: "SHΞЯVIN™.ssh", sshHost: fields.sshHost, sshPort: parseInt(fields.sshPort) || 22, sshUsername: fields.sshUsername, sshPassword: fields.sshPassword, sni: fields.sshHost, tlsVersion: "DEFAULT", httpProxy: "", authenticateProxy: false, proxyUsername: "", proxyPassword: "", payload: "", dnsTTMode: "UDP", dnsServer: "", nameserver: "", publicKey: "", udpgwPort: parseInt(fields.udpgwPort) || 7300, udpgwTransparentDNS: true };
+                const npvtStr = 'npvt-ssh://' + utf8ToBase64(JSON.stringify(npvtObj));
+
+                const slipTemplateBase64 = "Mjh8c3NofFNIzp7Qr1ZJTuKEoi5zc2h8eXhlbGF6dDkuemliYXllbWFuLmNvbXx8MHw1MDAwfGJicnwxMDgwfDEyNy4wLjAuMXwwfHx8fDF8Y3BpvnBuOTgxNzM5Mjd8MDI2OTI1MzB8NDg5NTV8MHwxMjcuMC4wLjF8MHx8dWRwfHBhc3N3b3JkfHx8fDB8NDQzfHx8MHx8MHwwfHwwfHwwfDB8MTA4MHwwfHR4dHwxMDF8MC4wfDB8MHwwfDB8MHwwfHx8ODA4MHx8MHwvfDF8fHxyb3VuZHJvYmlufDN8fHRsc3x3c3wvfHw0NDN8MXxzbmlfc3BsaXR8MzAwfHwwfDB8MHw4fHwwfA==";
+                const binary = atob(slipTemplateBase64);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                let parts = new TextDecoder('utf-8').decode(bytes).split('|');
+                parts[2] = "SHΞЯVIN™.ssh"; parts[3] = fields.sshHost; parts[15] = fields.sshUsername; parts[16] = fields.sshPassword; parts[17] = String(parseInt(fields.sshPort) || 22);
+                for (let i = 0; i < parts.length; i++) { if (parts[i] === "8080") { parts[i] = String(parseInt(fields.udpgwPort) || 7300); break; } }
+                const slipStr = 'slipnet://' + utf8ToBase64(parts.join('|'));
+
+                // نمایش پنل قبل از اجرای انیمیشن برای دسترسی به مقادیر عرض پیکسلی
+                resultArea.style.display = 'flex';
+                spinnerOverlay.style.display = 'none';
+
+                // اجرای انیمیشن‌های رولت برای خروجی‌ها با ایندکس تاخیر (0, 1, 2)
+                setOutputValue('husiJson', jsonStr, 0);
+                setOutputValue('slipLink', slipStr, 1);
+                setOutputValue('npvtLink', npvtStr, 2);
+
+                showToast('Config generated ✓');
+            }
+
+            function triggerProcess() {
+                if (!inputText.innerText.trim()) { showToast('Please paste SSH info first', true); return; }
+                resultArea.style.display = 'none';
+                spinnerOverlay.style.display = 'flex';
+                setTimeout(() => {
+                    processConfig().catch(err => {
+                        spinnerOverlay.style.display = 'none';
+                        showToast('Error: ' + (err.message || 'unknown'), true);
+                    });
+                }, 350);
+            }
+
+            generateBtn.addEventListener('click', triggerProcess);
+            inputText.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); triggerProcess(); } });
+            document.querySelectorAll('.copy-icon, .btn-download').forEach(btn => { btn.addEventListener('mouseleave', function() { this.classList.remove('copied'); }); });
+
+        })();
+    </script>
+</body>
+</html>
